@@ -1,5 +1,7 @@
 package com.coderaah.medtrack.common.exception;
 
+import com.coderaah.medtrack.pharmacy.exception.*;
+import com.coderaah.medtrack.security.exception.InvalidCredentialsException;
 import com.coderaah.medtrack.visit.exception.InvalidAppointmentForVisitException;
 import com.coderaah.medtrack.visit.exception.InvalidVisitStatusException;
 import com.coderaah.medtrack.visit.exception.VisitAlreadyExistsException;
@@ -27,16 +29,6 @@ import com.coderaah.medtrack.doctor.exception.InvalidScheduleTimeRangeException;
 import com.coderaah.medtrack.doctor.exception.PatientDoctorRelationshipNotFoundException;
 import com.coderaah.medtrack.doctor.exception.RelationshipAlreadyEndedException;
 import com.coderaah.medtrack.doctor.exception.ScheduleExceptionNotFoundException;
-import com.coderaah.medtrack.pharmacy.exception.DuplicatePharmacyLicenseNumberException;
-import com.coderaah.medtrack.pharmacy.exception.PharmacyNotFoundException;
-import com.coderaah.medtrack.pharmacy.exception.DuplicateInventoryItemException;
-import com.coderaah.medtrack.pharmacy.exception.InvalidStockOperationException;
-import com.coderaah.medtrack.pharmacy.exception.InventoryItemNotFoundException;
-import com.coderaah.medtrack.pharmacy.exception.ActiveSubmissionAlreadyExistsException;
-import com.coderaah.medtrack.pharmacy.exception.InvalidSubmissionTransitionException;
-import com.coderaah.medtrack.pharmacy.exception.PharmacyNotActiveException;
-import com.coderaah.medtrack.pharmacy.exception.PrescriptionNotSubmittableException;
-import com.coderaah.medtrack.pharmacy.exception.PrescriptionSubmissionNotFoundException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import com.coderaah.medtrack.doctor.exception.SpecialtyNotFoundException;
 
@@ -66,6 +58,14 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ResponseEntity<String> handleInvalidCredentials(
+            InvalidCredentialsException exception) {
+
+        return ResponseEntity
+                .status(HttpStatus.UNAUTHORIZED)
+                .body(exception.getMessage());
+    }
     @ExceptionHandler(AvailabilityRuleNotFoundException.class)
     public ResponseEntity<String> handleAvailabilityRuleNotFound(
             AvailabilityRuleNotFoundException exception) {
@@ -527,48 +527,31 @@ public class GlobalExceptionHandler {
                 .body("The record was modified by another request. Please reload and try again.");
     }
 
-    @ExceptionHandler(PrescriptionSubmissionNotFoundException.class)
-    public ResponseEntity<String> handlePrescriptionSubmissionNotFound(
-            PrescriptionSubmissionNotFoundException exception) {
-
-        return ResponseEntity
-                .status(HttpStatus.NOT_FOUND)
+    @ExceptionHandler(DuplicateActivePharmacyStaffMembershipException.class)
+    public ResponseEntity<String> handleDuplicateActivePharmacyStaffMembership(
+            DuplicateActivePharmacyStaffMembershipException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(exception.getMessage());
     }
 
-    @ExceptionHandler(PrescriptionNotSubmittableException.class)
-    public ResponseEntity<String> handlePrescriptionNotSubmittable(
-            PrescriptionNotSubmittableException exception) {
-
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
+    @ExceptionHandler(PharmacyStaffMembershipNotFoundException.class)
+    public ResponseEntity<String> handlePharmacyStaffMembershipNotFound(
+            PharmacyStaffMembershipNotFoundException exception) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(exception.getMessage());
     }
 
     @ExceptionHandler(PharmacyNotActiveException.class)
     public ResponseEntity<String> handlePharmacyNotActive(
             PharmacyNotActiveException exception) {
-
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
+        return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(exception.getMessage());
     }
 
-    @ExceptionHandler(ActiveSubmissionAlreadyExistsException.class)
-    public ResponseEntity<String> handleActiveSubmissionAlreadyExists(
-            ActiveSubmissionAlreadyExistsException exception) {
-
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
-                .body(exception.getMessage());
-    }
-
-    @ExceptionHandler(InvalidSubmissionTransitionException.class)
-    public ResponseEntity<String> handleInvalidSubmissionTransition(
-            InvalidSubmissionTransitionException exception) {
-
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
+    @ExceptionHandler(PharmacyStaffMembershipNotActiveException.class)
+    public ResponseEntity<String> handlePharmacyStaffMembershipNotActive(
+            PharmacyStaffMembershipNotActiveException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(exception.getMessage());
     }
 }
