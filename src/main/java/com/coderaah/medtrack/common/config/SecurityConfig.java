@@ -77,6 +77,22 @@ public class SecurityConfig {
                         .hasAnyRole("PHARMACY_STAFF", "ADMIN")
 
                         .requestMatchers(
+                                HttpMethod.PATCH,
+                                "/api/prescription-submissions/*/accept",
+                                "/api/prescription-submissions/*/reject")
+                        .hasAnyRole("PHARMACY_STAFF", "ADMIN")
+
+                        .requestMatchers(
+                                HttpMethod.PATCH,
+                                "/api/prescription-submissions/*/cancel")
+                        .hasAnyRole("DOCTOR", "ADMIN")
+
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/prescription-submissions/*")
+                        .hasAnyRole("PHARMACY_STAFF", "DOCTOR", "ADMIN")
+
+                        .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/patients/*/visits",
                                 "/api/patients/*/prescriptions")

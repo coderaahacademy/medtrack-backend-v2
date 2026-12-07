@@ -12,9 +12,11 @@ import com.coderaah.medtrack.pharmacy.exception.ActiveSubmissionAlreadyExistsExc
 import com.coderaah.medtrack.pharmacy.exception.InvalidSubmissionTransitionException;
 import com.coderaah.medtrack.pharmacy.exception.PharmacyNotActiveException;
 import com.coderaah.medtrack.pharmacy.exception.PharmacyNotFoundException;
+import com.coderaah.medtrack.pharmacy.exception.PharmacyStaffAccessDeniedException;
 import com.coderaah.medtrack.pharmacy.exception.PrescriptionNotSubmittableException;
 import com.coderaah.medtrack.pharmacy.exception.PrescriptionSubmissionNotFoundException;
 import com.coderaah.medtrack.pharmacy.repository.PharmacyRepository;
+import com.coderaah.medtrack.pharmacy.repository.PharmacyStaffMembershipRepository;
 import com.coderaah.medtrack.pharmacy.repository.PrescriptionSubmissionRepository;
 import com.coderaah.medtrack.prescription.domain.Prescription;
 import com.coderaah.medtrack.prescription.domain.PrescriptionStatus;
@@ -39,16 +41,19 @@ public class PrescriptionSubmissionService {
     private final PrescriptionSubmissionRepository submissionRepository;
     private final PrescriptionRepository prescriptionRepository;
     private final PharmacyRepository pharmacyRepository;
+    private final PharmacyStaffMembershipRepository membershipRepository;
     private final PrescriptionStatusTransitionService transitionService;
 
     public PrescriptionSubmissionService(
             PrescriptionSubmissionRepository submissionRepository,
             PrescriptionRepository prescriptionRepository,
             PharmacyRepository pharmacyRepository,
+            PharmacyStaffMembershipRepository membershipRepository,
             PrescriptionStatusTransitionService transitionService) {
         this.submissionRepository = submissionRepository;
         this.prescriptionRepository = prescriptionRepository;
         this.pharmacyRepository = pharmacyRepository;
+        this.membershipRepository = membershipRepository;
         this.transitionService = transitionService;
     }
 
@@ -133,8 +138,9 @@ public class PrescriptionSubmissionService {
                 .toList();
     }
 
-    public PrescriptionSubmissionResponse accept(Long id) {
+    public PrescriptionSubmissionResponse accept(Long id, Long actorUserId) {
         PrescriptionSubmission submission = findSubmission(id);
+        requirePharmacyStaff(actorUserId, submission.getPharmacy().getId());
         requireSubmitted(submission, "accept");
 
         if (transitionService.isExpired(submission.getPrescription())) {
@@ -145,7 +151,6 @@ public class PrescriptionSubmissionService {
         submission.setStatus(PrescriptionSubmissionStatus.ACCEPTED);
         submission.setRespondedAt(LocalDateTime.now());
 
-
         return toResponse(submissionRepository.save(submission));
     }
 
@@ -153,6 +158,7 @@ public class PrescriptionSubmissionService {
             Long id, RejectSubmissionRequest request, Long actorUserId) {
 
         PrescriptionSubmission submission = findSubmission(id);
+        requirePharmacyStaff(actorUserId, submission.getPharmacy().getId());
         requireSubmitted(submission, "reject");
 
         String reason = request.getRejectionReason().trim();
@@ -194,6 +200,14 @@ public class PrescriptionSubmissionService {
     }
 
     // ---------- Helper ----------
+
+    private void requirePharmacyStaff(Long actorUserId, Long pharmacyId) {
+        if (!membershipRepository
+                .existsByUserAccount_IdAndPharmacy_IdAndActiveTrue(actorUserId, pharmacyId)) {
+            throw new PharmacyStaffAccessDeniedException(
+                    "User " + actorUserId + " is not active staff of pharmacy " + pharmacyId);
+        }
+    }
 
     private void returnPrescriptionToIssued(
             PrescriptionSubmission submission, UserAccount actor, String reason) {

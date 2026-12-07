@@ -25,9 +25,11 @@ import com.coderaah.medtrack.pharmacy.exception.ActiveSubmissionAlreadyExistsExc
 import com.coderaah.medtrack.pharmacy.exception.InvalidSubmissionTransitionException;
 import com.coderaah.medtrack.pharmacy.exception.PharmacyNotActiveException;
 import com.coderaah.medtrack.pharmacy.exception.PharmacyNotFoundException;
+import com.coderaah.medtrack.pharmacy.exception.PharmacyStaffAccessDeniedException;
 import com.coderaah.medtrack.pharmacy.exception.PrescriptionNotSubmittableException;
 import com.coderaah.medtrack.pharmacy.exception.PrescriptionSubmissionNotFoundException;
 import com.coderaah.medtrack.pharmacy.repository.PharmacyRepository;
+import com.coderaah.medtrack.pharmacy.repository.PharmacyStaffMembershipRepository;
 import com.coderaah.medtrack.pharmacy.repository.PrescriptionSubmissionRepository;
 import com.coderaah.medtrack.prescription.domain.Prescription;
 import com.coderaah.medtrack.prescription.domain.PrescriptionStatus;
@@ -62,6 +64,9 @@ class PrescriptionSubmissionServiceTest {
     private PharmacyRepository pharmacyRepository;
 
     @Mock
+    private PharmacyStaffMembershipRepository membershipRepository;
+
+    @Mock
     private PrescriptionStatusHistoryRepository historyRepository;
 
     @Mock
@@ -81,7 +86,7 @@ class PrescriptionSubmissionServiceTest {
 
         service = new PrescriptionSubmissionService(
                 submissionRepository, prescriptionRepository,
-                pharmacyRepository, transitionService);
+                pharmacyRepository, membershipRepository, transitionService);
 
         prescription = new Prescription();
         prescription.setId(1L);
@@ -91,6 +96,11 @@ class PrescriptionSubmissionServiceTest {
         pharmacy.setId(2L);
 
         actor = mock(UserAccount.class);
+
+        // User 9 is active staff of pharmacy 2
+        lenient().when(membershipRepository
+                        .existsByUserAccount_IdAndPharmacy_IdAndActiveTrue(9L, 2L))
+                .thenReturn(true);
 
         lenient().when(prescriptionRepository.save(any(Prescription.class)))
                 .then(returnsFirstArg());
@@ -312,7 +322,7 @@ class PrescriptionSubmissionServiceTest {
         when(submissionRepository.findById(5L))
                 .thenReturn(Optional.of(submissionWithStatus(PrescriptionSubmissionStatus.SUBMITTED)));
 
-        PrescriptionSubmissionResponse response = service.accept(5L);
+        PrescriptionSubmissionResponse response = service.accept(5L, 9L);
 
         assertThat(response.getStatus()).isEqualTo(PrescriptionSubmissionStatus.ACCEPTED);
         assertThat(response.getRespondedAt()).isNotNull();
@@ -328,7 +338,7 @@ class PrescriptionSubmissionServiceTest {
                 submissionWithStatus(PrescriptionSubmissionStatus.SUBMITTED);
         when(submissionRepository.findById(5L)).thenReturn(Optional.of(submission));
 
-        assertThatThrownBy(() -> service.accept(5L))
+        assertThatThrownBy(() -> service.accept(5L, 9L))
                 .isInstanceOf(InvalidSubmissionTransitionException.class)
                 .hasMessageContaining("expired");
 
@@ -344,7 +354,7 @@ class PrescriptionSubmissionServiceTest {
         when(submissionRepository.findById(5L))
                 .thenReturn(Optional.of(submissionWithStatus(status)));
 
-        assertThatThrownBy(() -> service.accept(5L))
+        assertThatThrownBy(() -> service.accept(5L, 9L))
                 .isInstanceOf(InvalidSubmissionTransitionException.class);
 
         verify(submissionRepository, never()).save(any());
@@ -354,8 +364,23 @@ class PrescriptionSubmissionServiceTest {
     void accept_unknownSubmission_throwsNotFound() {
         when(submissionRepository.findById(99L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.accept(99L))
+        assertThatThrownBy(() -> service.accept(99L, 9L))
                 .isInstanceOf(PrescriptionSubmissionNotFoundException.class);
+    }
+
+    @Test
+    void accept_userIsNotStaffOfPharmacy_isDenied() {
+        PrescriptionSubmission submission =
+                submissionWithStatus(PrescriptionSubmissionStatus.SUBMITTED);
+        when(submissionRepository.findById(5L)).thenReturn(Optional.of(submission));
+
+        // User 8 has no active membership for pharmacy 2
+        assertThatThrownBy(() -> service.accept(5L, 8L))
+                .isInstanceOf(PharmacyStaffAccessDeniedException.class);
+
+        assertThat(submission.getStatus()).isEqualTo(PrescriptionSubmissionStatus.SUBMITTED);
+        assertThat(submission.getRespondedAt()).isNull();
+        verify(submissionRepository, never()).save(any());
     }
 
     // ---------- reject ----------
@@ -424,6 +449,10 @@ class PrescriptionSubmissionServiceTest {
                 submissionWithStatus(PrescriptionSubmissionStatus.SUBMITTED);
         prescription.setStatus(PrescriptionStatus.SUBMITTED);
         when(submissionRepository.findById(5L)).thenReturn(Optional.of(submission));
+        // Passes the staff check, but the account itself does not exist
+        when(membershipRepository
+                .existsByUserAccount_IdAndPharmacy_IdAndActiveTrue(999L, 2L))
+                .thenReturn(true);
         when(userAccountRepository.findById(999L)).thenReturn(Optional.empty());
 
         RejectSubmissionRequest request = new RejectSubmissionRequest();
@@ -434,6 +463,26 @@ class PrescriptionSubmissionServiceTest {
 
         assertThat(submission.getStatus()).isEqualTo(PrescriptionSubmissionStatus.SUBMITTED);
         assertThat(prescription.getStatus()).isEqualTo(PrescriptionStatus.SUBMITTED);
+        verify(historyRepository, never()).save(any());
+    }
+
+    @Test
+    void reject_userIsNotStaffOfPharmacy_isDenied() {
+        PrescriptionSubmission submission =
+                submissionWithStatus(PrescriptionSubmissionStatus.SUBMITTED);
+        prescription.setStatus(PrescriptionStatus.SUBMITTED);
+        when(submissionRepository.findById(5L)).thenReturn(Optional.of(submission));
+
+        RejectSubmissionRequest request = new RejectSubmissionRequest();
+        request.setRejectionReason("Out of stock");
+
+        // User 8 has no active membership for pharmacy 2
+        assertThatThrownBy(() -> service.reject(5L, request, 8L))
+                .isInstanceOf(PharmacyStaffAccessDeniedException.class);
+
+        assertThat(submission.getStatus()).isEqualTo(PrescriptionSubmissionStatus.SUBMITTED);
+        assertThat(prescription.getStatus()).isEqualTo(PrescriptionStatus.SUBMITTED);
+        verify(submissionRepository, never()).save(any());
         verify(historyRepository, never()).save(any());
     }
 
