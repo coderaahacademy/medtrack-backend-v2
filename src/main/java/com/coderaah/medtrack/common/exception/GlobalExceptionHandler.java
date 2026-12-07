@@ -554,4 +554,49 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(exception.getMessage());
     }
+
+    @ExceptionHandler(PrescriptionSubmissionNotFoundException.class)
+    public ResponseEntity<String> handlePrescriptionSubmissionNotFound(
+            PrescriptionSubmissionNotFoundException exception) {
+
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
+                .body(exception.getMessage());
+    }
+
+    @ExceptionHandler(PrescriptionNotSubmittableException.class)
+    public ResponseEntity<String> handlePrescriptionNotSubmittable(
+            PrescriptionNotSubmittableException exception) {
+
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(exception.getMessage());
+    }
+
+    @ExceptionHandler(ActiveSubmissionAlreadyExistsException.class)
+    public ResponseEntity<String> handleActiveSubmissionAlreadyExists(
+            ActiveSubmissionAlreadyExistsException exception) {
+
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(exception.getMessage());
+    }
+
+    @ExceptionHandler(InvalidSubmissionTransitionException.class)
+    public ResponseEntity<String> handleInvalidSubmissionTransition(
+            InvalidSubmissionTransitionException exception) {
+
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(exception.getMessage());
+    }
+
+    @ExceptionHandler(PharmacyStaffAccessDeniedException.class)
+    public ResponseEntity<String> handlePharmacyStaffAccessDenied(
+            PharmacyStaffAccessDeniedException exception) {
+
+        return ResponseEntity
+                .status(HttpStatus.FORBIDDEN)
+                .body(exception.getMessage());
+    }
 }
